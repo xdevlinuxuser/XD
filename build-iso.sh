@@ -90,18 +90,18 @@ fi
 cp "$KERNEL" "$ISO_DIR/boot/vmlinuz"
 
 cat > "$ISO_DIR/boot/grub/grub.cfg" <<'EOF'
-set timeout=2
+set timeout=1
 set default=0
 
 terminal_output console
 
-menuentry "XD Linux (Framebuffer Boot Splash + Real-time Login)" {
-    linux /boot/vmlinuz quiet loglevel=1 vga=791
+menuentry "XD Linux" {
+    linux /boot/vmlinuz quiet loglevel=0 vt.global_cursor_default=0 vga=791
     initrd /boot/initramfs.img
 }
 
-menuentry "XD Linux (Serial Console / QEMU -nographic)" {
-    linux /boot/vmlinuz console=ttyS0,115200 loglevel=3
+menuentry "XD Linux (Serial Console)" {
+    linux /boot/vmlinuz console=ttyS0,115200 quiet loglevel=0
     initrd /boot/initramfs.img
 }
 EOF

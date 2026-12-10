@@ -20,7 +20,8 @@ fi
 # Bring up loopback interface
 ip link set lo up 2>/dev/null || ifconfig lo 127.0.0.1 up 2>/dev/null || true
 
-# Render custom boot splash (framebuffer /dev/fb0 or ANSI console fallback)
+# Render custom boot splash (foreground so ESC key works cleanly on console)
+mkdir -p /run/xd
 if [ -x /sbin/xd-splash ]; then
     /sbin/xd-splash || true
 fi

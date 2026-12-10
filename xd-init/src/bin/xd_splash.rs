@@ -1,11 +1,10 @@
-//! xd-splash - renders /etc/xd/splash.fb onto /dev/fb0 (with animation support)
+//! xd-splash - renders /etc/xd/splash.fb centered on /dev/fb0 (animated GIF support)
 //! or falls back to /etc/xd/splash.ansi on text/serial consoles.
 //!
-//! Pressing ESC during the splash switches immediately to the boot log view
-//! (showing kernel dmesg + /run/xd/boot.log).
+//! Pressing ESC during boot switches immediately to real-time colored boot logs.
 
 use std::fs::{self, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::os::unix::io::AsRawFd;
 use std::path::Path;
 use std::process::Command;
@@ -46,6 +45,7 @@ struct FbFixScreenInfo {
 }
 
 struct RawTerminal {
+    _file: Option<fs::File>,
     fd: i32,
     orig: Option<nix::libc::termios>,
     orig_flags: i32,
@@ -53,7 +53,11 @@ struct RawTerminal {
 
 impl RawTerminal {
     fn enter() -> Self {
-        let fd = std::io::stdin().as_raw_fd();
+        let file = OpenOptions::new().read(true).open("/dev/console").ok();
+        let fd = file
+            .as_ref()
+            .map(|f| f.as_raw_fd())
+            .unwrap_or_else(|| std::io::stdin().as_raw_fd());
         let orig_flags = unsafe { nix::libc::fcntl(fd, nix::libc::F_GETFL) };
         unsafe {
             nix::libc::fcntl(fd, nix::libc::F_SETFL, orig_flags | nix::libc::O_NONBLOCK);
@@ -74,6 +78,7 @@ impl RawTerminal {
         };
 
         Self {
+            _file: file,
             fd,
             orig,
             orig_flags,
@@ -112,35 +117,90 @@ impl Drop for RawTerminal {
     }
 }
 
-fn show_boot_logs() {
+fn print_colored_boot_line(line: &str) {
+    let lower = line.to_ascii_lowercase();
+    if lower.contains("error") || lower.contains("failed") {
+        println!("  \x1b[1;31m[FAILED]\x1b[0m \x1b[31m{}\x1b[0m", line);
+    } else if lower.contains("started")
+        || lower.contains("listening")
+        || lower.contains("loaded")
+        || lower.contains("entering")
+    {
+        println!("  \x1b[1;32m[  OK  ]\x1b[0m {}", line);
+    } else {
+        println!("  \x1b[1;36m[ INFO ]\x1b[0m \x1b[36m{}\x1b[0m", line);
+    }
+}
+
+fn show_realtime_boot_logs() {
     print!("\x1b[2J\x1b[H");
-    println!("\x1b[1;36m=== XD Linux Boot Logs (ESC pressed) ===\x1b[0m\n");
+    println!("\x1b[1;36m=== XD Linux Real-Time Boot Logs (ESC) ===\x1b[0m\n");
 
     if let Ok(out) = Command::new("dmesg").output() {
         let txt = String::from_utf8_lossy(&out.stdout);
         let lines: Vec<&str> = txt.lines().collect();
-        let start = lines.len().saturating_sub(25);
+        let start = lines.len().saturating_sub(15);
         for line in &lines[start..] {
             println!("  \x1b[90m{}\x1b[0m", line);
         }
+        println!();
     }
 
-    if let Ok(xd_log) = fs::read_to_string("/run/xd/boot.log") {
-        println!("\n\x1b[1;32m--- xd init log ---\x1b[0m");
-        for line in xd_log.lines() {
-            println!("  {}", line);
+    let boot_log = Path::new("/run/xd/boot.log");
+    let boot_done = Path::new("/run/xd/boot.done");
+    let mut offset: u64 = 0;
+    let start = Instant::now();
+
+    while start.elapsed() < Duration::from_secs(5) {
+        if let Ok(f) = fs::File::open(boot_log) {
+            let mut reader = BufReader::new(f);
+            if reader.seek(SeekFrom::Start(offset)).is_ok() {
+                let mut line = String::new();
+                while let Ok(n) = reader.read_line(&mut line) {
+                    if n == 0 {
+                        break;
+                    }
+                    offset += n as u64;
+                    print_colored_boot_line(line.trim_end());
+                    line.clear();
+                }
+            }
         }
+        let _ = std::io::stdout().flush();
+        if boot_done.exists() && start.elapsed() >= Duration::from_millis(900) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(60));
     }
 
-    println!("\n\x1b[90mContinuing boot...\x1b[0m");
+    println!("\n\x1b[1;32m[  OK  ]\x1b[0m Boot complete.");
     let _ = std::io::stdout().flush();
-    thread::sleep(Duration::from_millis(800));
+    thread::sleep(Duration::from_millis(600));
 }
 
 fn read_u32_le(r: &mut impl Read) -> Option<u32> {
     let mut b = [0u8; 4];
     r.read_exact(&mut b).ok()?;
     Some(u32::from_le_bytes(b))
+}
+
+fn clear_fb(fb: &mut fs::File, vinfo: &FbVarScreenInfo, stride: usize, bpp: usize) {
+    let row_bytes = vinfo.xres as usize * bpp;
+    let mut bg_row = vec![0u8; row_bytes];
+    for px in bg_row.chunks_exact_mut(bpp) {
+        px[0] = 23; // B (#0d1117)
+        px[1] = 17; // G
+        px[2] = 13; // R
+        if bpp == 4 {
+            px[3] = 255;
+        }
+    }
+    for row in 0..vinfo.yres as usize {
+        let pos = row * stride;
+        if fb.seek(SeekFrom::Start(pos as u64)).is_ok() {
+            let _ = fb.write_all(&bg_row);
+        }
+    }
 }
 
 fn try_framebuffer_splash(fb_path: &str, splash_path: &str, term: &RawTerminal) -> (bool, bool) {
@@ -156,15 +216,9 @@ fn try_framebuffer_splash(fb_path: &str, splash_path: &str, term: &RawTerminal) 
         return (false, false);
     }
 
-    let Some(w) = read_u32_le(&mut f) else {
-        return (false, false);
-    };
-    let Some(h) = read_u32_le(&mut f) else {
-        return (false, false);
-    };
-    let Some(frames) = read_u32_le(&mut f) else {
-        return (false, false);
-    };
+    let Some(w) = read_u32_le(&mut f) else { return (false, false) };
+    let Some(h) = read_u32_le(&mut f) else { return (false, false) };
+    let Some(frames) = read_u32_le(&mut f) else { return (false, false) };
     if w == 0 || h == 0 || frames == 0 {
         return (false, false);
     }
@@ -204,9 +258,7 @@ fn try_framebuffer_splash(fb_path: &str, splash_path: &str, term: &RawTerminal) 
     let mut all_frames: Vec<(u32, Vec<u8>)> = Vec::with_capacity(frames as usize);
 
     for _ in 0..frames {
-        let Some(delay) = read_u32_le(&mut f) else {
-            break;
-        };
+        let Some(delay) = read_u32_le(&mut f) else { break };
         if f.read_exact(&mut frame_buf).is_err() {
             break;
         }
@@ -217,14 +269,16 @@ fn try_framebuffer_splash(fb_path: &str, splash_path: &str, term: &RawTerminal) 
         return (false, false);
     }
 
-    // Clear framebuffer to dark #0d1117 and print ESC hint on tty
-    print!("\x1b[2J\x1b[H");
+    // Clear console cursor/text and fill entire framebuffer with dark background
+    print!("\x1b[2J\x1b[H\x1b[?25l");
     let _ = std::io::stdout().flush();
+    clear_fb(&mut fb, &vinfo, stride, bpp);
 
     let loops = if all_frames.len() > 1 { 2 } else { 1 };
     for _ in 0..loops {
         for (delay_ms, pixels) in &all_frames {
             if term.esc_pressed() {
+                print!("\x1b[?25h");
                 return (true, true);
             }
             let draw_w = w.min(vinfo.xres.saturating_sub(x_off)) as usize;
@@ -252,6 +306,7 @@ fn try_framebuffer_splash(fb_path: &str, splash_path: &str, term: &RawTerminal) 
                 let wait = Duration::from_millis(*delay_ms as u64);
                 while start.elapsed() < wait {
                     if term.esc_pressed() {
+                        print!("\x1b[?25h");
                         return (true, true);
                     }
                     thread::sleep(Duration::from_millis(15));
@@ -264,12 +319,14 @@ fn try_framebuffer_splash(fb_path: &str, splash_path: &str, term: &RawTerminal) 
         let start = Instant::now();
         while start.elapsed() < Duration::from_millis(1200) {
             if term.esc_pressed() {
+                print!("\x1b[?25h");
                 return (true, true);
             }
             thread::sleep(Duration::from_millis(20));
         }
     }
 
+    print!("\x1b[?25h");
     (true, false)
 }
 
@@ -279,7 +336,8 @@ fn main() {
 
     if esc {
         drop(term);
-        show_boot_logs();
+        show_realtime_boot_logs();
+        let _ = fs::write("/run/xd/splash.done", b"1\n");
         return;
     }
 
@@ -288,14 +346,17 @@ fn main() {
             print!("\x1b[2J\x1b[H{}", ansi);
             let _ = std::io::stdout().flush();
             let start = Instant::now();
-            while start.elapsed() < Duration::from_millis(1200) {
+            while start.elapsed() < Duration::from_millis(1500) {
                 if term.esc_pressed() {
                     drop(term);
-                    show_boot_logs();
+                    show_realtime_boot_logs();
+                    let _ = fs::write("/run/xd/splash.done", b"1\n");
                     return;
                 }
                 thread::sleep(Duration::from_millis(20));
             }
         }
     }
+
+    let _ = fs::write("/run/xd/splash.done", b"1\n");
 }

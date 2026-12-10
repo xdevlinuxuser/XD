@@ -81,6 +81,9 @@ fn main() {
         .map(|s| s.trim().to_string())
         .unwrap_or_else(|_| "xd-linux".to_string());
 
+    print!("\x1b[2J\x1b[H");
+    let _ = io::stdout().flush();
+
     if let Ok(motd) = fs::read_to_string("/etc/motd") {
         print!("{}", motd);
     }

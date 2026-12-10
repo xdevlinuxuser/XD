@@ -138,6 +138,7 @@ impl Supervisor {
                 log(&format!("error starting {}: {}", name, e));
             }
         }
+        let _ = fs::write(run_dir().join("boot.done"), b"1\n");
     }
 
     fn resolve_unit_name(&self, query: &str) -> Result<String, String> {
@@ -671,6 +672,8 @@ fn main() -> ! {
     // ---- Phase 1: mount essential virtual filesystems & run /etc/xd/rc ---
     if is_pid1 {
         mount_early_fs();
+        let _ = fs::create_dir_all(run_dir());
+        flush_boot_log_buf();
     }
     if is_pid1 || env::var("XD_SKIP_RC").is_err() {
         run_rc(RC_SCRIPT);
@@ -807,8 +810,12 @@ fn log(msg: &str) {
     } else if let Ok(mut buf) = BOOT_LOG_BUF.lock() {
         buf.push(line.clone());
     }
-    if std::io::stderr().write_all(line.as_bytes()).is_err() && Path::new("/dev/console").exists() {
-        let _ = fs::write("/dev/console", line.as_bytes());
+    if env::var("XD_VERBOSE").is_ok() {
+        if std::io::stderr().write_all(line.as_bytes()).is_err()
+            && Path::new("/dev/console").exists()
+        {
+            let _ = fs::write("/dev/console", line.as_bytes());
+        }
     }
 }
 
