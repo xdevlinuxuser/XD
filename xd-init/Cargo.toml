@@ -1,16 +1,36 @@
 [package]
 name = "xd-init"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "xd: a lightweight systemd-inspired Linux init system (PID 1) written in Rust"
+description = "Complete runit init & service supervision suite recoded in Rust for XD Linux"
 
 [[bin]]
-name = "xd"
-path = "src/main.rs"
+name = "runit"
+path = "src/bin/runit.rs"
 
 [[bin]]
-name = "xdctl"
-path = "src/bin/xdctl.rs"
+name = "runit-init"
+path = "src/bin/runit_init.rs"
+
+[[bin]]
+name = "runsvdir"
+path = "src/bin/runsvdir.rs"
+
+[[bin]]
+name = "runsv"
+path = "src/bin/runsv.rs"
+
+[[bin]]
+name = "sv"
+path = "src/bin/sv.rs"
+
+[[bin]]
+name = "svlogd"
+path = "src/bin/svlogd.rs"
+
+[[bin]]
+name = "chpst"
+path = "src/bin/chpst.rs"
 
 [[bin]]
 name = "xd-splash"
@@ -25,7 +45,7 @@ name = "xd-login"
 path = "src/bin/xd_login.rs"
 
 [dependencies]
-nix = { version = "0.29", features = ["process", "signal", "user"] }
+nix = { version = "0.29", features = ["process", "signal", "user", "fs"] }
 
 [profile.release]
 opt-level = 2

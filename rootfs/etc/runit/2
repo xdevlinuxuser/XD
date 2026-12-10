@@ -1,0 +1,5 @@
+#!/bin/sh
+# /etc/runit/2 - Stage 2: runsvdir service supervision
+
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+exec /sbin/runsvdir -P /var/service

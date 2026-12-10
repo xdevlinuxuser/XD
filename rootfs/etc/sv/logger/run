@@ -1,0 +1,5 @@
+#!/bin/sh
+while true; do
+    echo "[logger] $(uptime) | $(free -m 2>/dev/null | awk '/Mem:/{print $3"/"$2"MB"}')"
+    sleep 15
+done

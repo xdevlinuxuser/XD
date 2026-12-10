@@ -7,7 +7,7 @@ ISO_DIR="$ROOT_DIR/build/iso"
 DIST_DIR="$ROOT_DIR/dist"
 OUT_ISO="$DIST_DIR/xd-linux.iso"
 
-echo "==> [1/5] Building xd-init (xd, xdctl, xd-splash, xd-bootimg)..."
+echo "==> [1/5] Building xd / runit suite (runit, runsvdir, runsv, sv, svlogd, chpst, xdctl, xd-splash, xd-bootimg, xd-login)..."
 cargo build --release --manifest-path "$ROOT_DIR/xd-init/Cargo.toml"
 REL="$ROOT_DIR/xd-init/target/release"
 
@@ -24,14 +24,14 @@ ln -sf usr/lib "$INITRAMFS/lib64"
 ln -sf lib "$INITRAMFS/usr/lib64"
 mkdir -p "$ISO_DIR/boot/grub" "$DIST_DIR"
 
-cp "$REL/xd" "$INITRAMFS/sbin/xd"
-cp "$REL/xdctl" "$INITRAMFS/sbin/xdctl"
-cp "$REL/xd-splash" "$INITRAMFS/sbin/xd-splash"
-cp "$REL/xd-login" "$INITRAMFS/sbin/xd-login"
-chmod 755 "$INITRAMFS/sbin/xd" "$INITRAMFS/sbin/xdctl" "$INITRAMFS/sbin/xd-splash" "$INITRAMFS/sbin/xd-login"
+for bin in runit runit-init runsvdir runsv sv svlogd chpst xdctl xd-splash xd-login; do
+    cp "$REL/$bin" "$INITRAMFS/sbin/$bin"
+    chmod 755 "$INITRAMFS/sbin/$bin"
+done
 
-# Kernel executes /init as PID 1
-ln -sf /sbin/xd "$INITRAMFS/init"
+# Kernel executes /init as PID 1 (`xd` == `runit` by xdev)
+ln -sf /sbin/runit "$INITRAMFS/init"
+ln -sf /sbin/runit "$INITRAMFS/sbin/xd"
 
 # BusyBox + applet symlinks
 BUSYBOX_BIN="$(command -v busybox)"
@@ -62,15 +62,19 @@ copy_deps() {
     done
 }
 
-copy_deps "$INITRAMFS/sbin/xd"
-copy_deps "$INITRAMFS/sbin/xdctl"
-copy_deps "$INITRAMFS/sbin/xd-splash"
-copy_deps "$INITRAMFS/sbin/xd-login"
+for bin in runit runit-init runsvdir runsv sv svlogd chpst xdctl xd-splash xd-login; do
+    copy_deps "$INITRAMFS/sbin/$bin"
+done
 copy_deps "$INITRAMFS/bin/busybox"
 
-# Overlay rootfs/ (units, rc, shutdown, motd, splash.fb, splash.ansi)
+# Overlay rootfs/ (runit stages, /etc/sv, /var/service, motd, splash.fb)
 cp -a "$ROOT_DIR/rootfs/." "$INITRAMFS/"
-chmod 755 "$INITRAMFS/etc/xd/rc" "$INITRAMFS/etc/xd/shutdown"
+chmod 755 "$INITRAMFS/etc/runit/1" "$INITRAMFS/etc/runit/2" "$INITRAMFS/etc/runit/3"
+chmod 755 "$INITRAMFS/etc/sv/"*/run
+mkdir -p "$INITRAMFS/var/service"
+for svc in heartbeat logger getty; do
+    ln -sf "/etc/sv/$svc" "$INITRAMFS/var/service/$svc"
+done
 
 echo "==> [3/5] Packing initramfs.cpio.gz..."
 (
@@ -99,8 +103,8 @@ set gfxmode=1024x768x32,auto
 set gfxpayload=keep
 terminal_output console
 
-menuentry "XD Linux" {
-    linux /boot/vmlinuz quiet loglevel=0 vt.global_cursor_default=0 vga=791
+menuentry "XD Linux (xd by xdev)" {
+    linux /boot/vmlinuz loglevel=4
     initrd /boot/initramfs.img
 }
 

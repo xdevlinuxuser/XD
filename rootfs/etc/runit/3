@@ -1,0 +1,7 @@
+#!/bin/sh
+# /etc/runit/3 - Stage 3: clean shutdown
+
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+/sbin/sv -w 3 force-stop /var/service/* 2>/dev/null || true
+sync
+umount -a -r 2>/dev/null || true

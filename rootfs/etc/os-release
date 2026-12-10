@@ -1,5 +1,5 @@
 NAME="XD Linux"
-VERSION="0.1"
+VERSION="0.2"
 ID=xdlinux
-PRETTY_NAME="XD Linux (xd-init)"
-HOME_URL="https://github.com/"
+PRETTY_NAME="XD Linux (xd by xdev)"
+HOME_URL="https://github.com/xdevlinuxuser/XD"

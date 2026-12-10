@@ -1,0 +1,15 @@
+#!/bin/sh
+# /etc/runit/1 - Stage 1: system initialization (xd by xdev)
+
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+
+echo "=> Booting XD Linux (xd by xdev)..."
+mkdir -p /dev/pts /run/runit /run/xd /var/log
+mount -t devpts devpts /dev/pts 2>/dev/null || true
+
+if [ -f /etc/hostname ]; then
+    hostname -F /etc/hostname 2>/dev/null || hostname xd-linux 2>/dev/null || true
+fi
+
+ip link set lo up 2>/dev/null || ifconfig lo 127.0.0.1 up 2>/dev/null || true
+echo "=> Stage 1 complete, entering Stage 2 (runsvdir)..."
