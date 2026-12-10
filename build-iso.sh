@@ -11,8 +11,8 @@ echo "==> [1/5] Building xd-init (xd, xdctl, xd-splash, xd-bootimg)..."
 cargo build --release --manifest-path "$ROOT_DIR/xd-init/Cargo.toml"
 REL="$ROOT_DIR/xd-init/target/release"
 
-if [[ ! -f "$ROOT_DIR/boot/splash.tga" || ! -f "$ROOT_DIR/rootfs/etc/xd/splash.fb" ]]; then
-    echo "==> [1.5/5] Generating default boot splash from boot/cat.gif..."
+if [[ ! -f "$ROOT_DIR/rootfs/etc/xd/splash.fb" ]]; then
+    echo "==> [1.5/5] Generating default framebuffer boot splash from boot/cat.gif..."
     "$ROOT_DIR/add-boot-image.sh" "$ROOT_DIR/boot/cat.gif"
 fi
 
@@ -93,6 +93,10 @@ cat > "$ISO_DIR/boot/grub/grub.cfg" <<'EOF'
 set timeout=1
 set default=0
 
+insmod all_video
+insmod gfxterm
+set gfxmode=1024x768x32,auto
+set gfxpayload=keep
 terminal_output console
 
 menuentry "XD Linux" {

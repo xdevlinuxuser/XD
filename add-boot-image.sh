@@ -25,18 +25,14 @@ if [[ ! -x "$BOOTIMG_BIN" ]]; then
     cargo build --release --manifest-path "$ROOT_DIR/xd-init/Cargo.toml" --bin xd-bootimg
 fi
 
-mkdir -p "$ROOT_DIR/boot" "$ROOT_DIR/rootfs/etc/xd"
+mkdir -p "$ROOT_DIR/rootfs/etc/xd"
 
 "$BOOTIMG_BIN" "$IMG_PATH" \
-    --tga "$ROOT_DIR/boot/splash.tga" \
-    --fb "$ROOT_DIR/rootfs/etc/xd/splash.fb" \
-    --ansi "$ROOT_DIR/rootfs/etc/xd/splash.ansi"
+    --fb "$ROOT_DIR/rootfs/etc/xd/splash.fb"
 
 echo ""
-echo "Custom boot image updated (pure Rust xd-bootimg)!"
-echo "  GRUB2 splash : $ROOT_DIR/boot/splash.tga"
-echo "  FB splash    : $ROOT_DIR/rootfs/etc/xd/splash.fb"
-echo "  ANSI splash  : $ROOT_DIR/rootfs/etc/xd/splash.ansi"
+echo "Custom boot splash updated (pure Rust xd-bootimg):"
+echo "  Framebuffer splash : $ROOT_DIR/rootfs/etc/xd/splash.fb"
 
 if [[ "$DO_BUILD" == "--build" ]]; then
     exec "$ROOT_DIR/build-iso.sh"

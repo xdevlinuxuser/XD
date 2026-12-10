@@ -15,12 +15,13 @@ fn resolve_command(raw: &str) -> Result<&'static str, String> {
     let lower = raw.to_ascii_lowercase();
     let canonical = match lower.as_str() {
         "st" | "s" => "status",
-        "ls" => "list",
+        "ls" | "list-units" => "list",
         "rs" => "restart",
         "en" => "enable",
         "dis" => "disable",
-        "log" => "logs",
-        "tr" => "tree",
+        "daemon-reload" => "reload",
+        "log" | "journal" => "logs",
+        "tr" | "list-dependencies" => "tree",
         "-h" | "--help" => "help",
         other => other,
     };

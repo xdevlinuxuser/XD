@@ -342,19 +342,10 @@ fn main() {
     }
 
     if !fb_ok {
-        if let Ok(ansi) = fs::read_to_string("/etc/xd/splash.ansi") {
-            print!("\x1b[2J\x1b[H{}", ansi);
-            let _ = std::io::stdout().flush();
-            let start = Instant::now();
-            while start.elapsed() < Duration::from_millis(1500) {
-                if term.esc_pressed() {
-                    drop(term);
-                    show_realtime_boot_logs();
-                    let _ = fs::write("/run/xd/splash.done", b"1\n");
-                    return;
-                }
-                thread::sleep(Duration::from_millis(20));
-            }
+        // No framebuffer (e.g. -nographic serial console): stay clean, no ASCII art.
+        if term.esc_pressed() {
+            drop(term);
+            show_realtime_boot_logs();
         }
     }
 
