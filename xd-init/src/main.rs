@@ -134,7 +134,9 @@ impl Supervisor {
         let order = resolve_order(&enabled, &self.units);
         log(&format!("starting {} unit(s): {}", order.len(), order.join(", ")));
         for name in order {
-            let _ = self.start_unit(&name);
+            if let Err(e) = self.start_unit(&name) {
+                log(&format!("error starting {}: {}", name, e));
+            }
         }
     }
 
@@ -188,7 +190,7 @@ impl Supervisor {
         }
 
         let is_interactive = is_interactive_unit(&unit);
-        let mut cmd = Command::new("sh");
+        let mut cmd = Command::new("/bin/sh");
         cmd.arg("-c").arg(&unit.exec_start);
         if let Some(wd) = &unit.working_dir {
             cmd.current_dir(wd);
@@ -666,7 +668,10 @@ fn main() -> ! {
     main_set.add(Signal::SIGUSR2);
     let _ = signal::sigprocmask(SigmaskHow::SIG_BLOCK, Some(&main_set), None);
 
-    // ---- Phase 1: run /etc/xd/rc (mounts /proc, /sys, /dev, /run) ----------
+    // ---- Phase 1: mount essential virtual filesystems & run /etc/xd/rc ---
+    if is_pid1 {
+        mount_early_fs();
+    }
     if is_pid1 || env::var("XD_SKIP_RC").is_err() {
         run_rc(RC_SCRIPT);
     }
@@ -802,10 +807,38 @@ fn log(msg: &str) {
     } else if let Ok(mut buf) = BOOT_LOG_BUF.lock() {
         buf.push(line.clone());
     }
-    if Path::new("/dev/console").exists() {
+    if std::io::stderr().write_all(line.as_bytes()).is_err() && Path::new("/dev/console").exists() {
         let _ = fs::write("/dev/console", line.as_bytes());
     }
-    let _ = std::io::stderr().write_all(line.as_bytes());
+}
+
+fn mount_early_fs() {
+    use std::ffi::CString;
+    let mounts = [
+        ("proc", "/proc", "proc"),
+        ("sysfs", "/sys", "sysfs"),
+        ("devtmpfs", "/dev", "devtmpfs"),
+        ("tmpfs", "/run", "tmpfs"),
+        ("tmpfs", "/tmp", "tmpfs"),
+    ];
+    for (src, target, fstype) in mounts {
+        let _ = fs::create_dir_all(target);
+        if let (Ok(s), Ok(t), Ok(f)) = (
+            CString::new(src),
+            CString::new(target),
+            CString::new(fstype),
+        ) {
+            unsafe {
+                nix::libc::mount(
+                    s.as_ptr(),
+                    t.as_ptr(),
+                    f.as_ptr(),
+                    0,
+                    std::ptr::null(),
+                );
+            }
+        }
+    }
 }
 
 fn run_rc(path: &str) {
@@ -813,9 +846,9 @@ fn run_rc(path: &str) {
         return;
     }
     log(&format!("running {}", path));
-    let _ = Command::new("sh")
+    let _ = Command::new("/bin/sh")
         .arg(path)
-        .stdin(Stdio::null())
+        .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .status();

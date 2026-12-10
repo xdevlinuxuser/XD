@@ -4,7 +4,7 @@ After=sysinit heartbeat logger
 
 [Service]
 Type=simple
-ExecStart=/bin/sh -c 'cat /etc/motd; exec /bin/sh -l'
+ExecStart=/bin/sh -c 'cat /etc/motd; exec setsid cttyhack /bin/sh -l'
 Restart=always
 RestartSec=1
 
