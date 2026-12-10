@@ -1,0 +1,6 @@
+xd-init/target/
+build/
+dist/
+boot/splash.tga
+rootfs/etc/xd/splash.fb
+rootfs/etc/xd/splash.ansi

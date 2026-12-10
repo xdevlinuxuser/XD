@@ -1,0 +1,9 @@
+[Unit]
+Description=Early System Initialization
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'dmesg -n 1 2>/dev/null || true; echo "sysinit complete at $(date)"'
+
+[Install]
+WantedBy=default

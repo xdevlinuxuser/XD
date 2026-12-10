@@ -1,0 +1,11 @@
+
+Welcome to XD Linux! (PID 1: xd-init)
+Try `xdctl` commands:
+  xdctl                 - system & service overview
+  xdctl tree            - unit dependency tree
+  xdctl status heart    - inspect heartbeat service + logs
+  xdctl logs logger     - view logger service output
+  xdctl bootlog         - view boot logs
+  xdctl restart heart   - restart a supervised service
+  xdctl poweroff        - clean shutdown
+

@@ -1,0 +1,13 @@
+[Unit]
+Description=Heartbeat Demo Supervised Service
+After=sysinit
+Requires=sysinit
+
+[Service]
+Type=simple
+ExecStart=/bin/sh -c 'i=0; while true; do i=$((i+1)); echo "[heartbeat] beat #$i at $(date)"; sleep 10; done'
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default

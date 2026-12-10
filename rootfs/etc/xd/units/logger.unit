@@ -1,0 +1,12 @@
+[Unit]
+Description=System Uptime & Memory Logger
+After=sysinit
+
+[Service]
+Type=simple
+ExecStart=/bin/sh -c 'while true; do echo "[logger] $(uptime) | $(free -m 2>/dev/null | awk "/Mem:/{print \$3\"/\"\$2\"MB\"}")"; sleep 15; done'
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default

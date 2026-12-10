@@ -1,0 +1,6 @@
+#!/bin/sh
+# /etc/xd/shutdown - Clean shutdown hook executed by xd (PID 1)
+
+echo "xd: syncing filesystems..."
+sync
+umount -a -r 2>/dev/null || true
