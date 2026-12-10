@@ -20,8 +20,12 @@ path = "src/bin/xd_splash.rs"
 name = "xd-bootimg"
 path = "src/bin/xd_bootimg.rs"
 
+[[bin]]
+name = "xd-login"
+path = "src/bin/xd_login.rs"
+
 [dependencies]
-nix = { version = "0.29", features = ["process", "signal"] }
+nix = { version = "0.29", features = ["process", "signal", "user"] }
 
 [profile.release]
 opt-level = 2

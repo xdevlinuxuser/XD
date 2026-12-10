@@ -27,7 +27,8 @@ mkdir -p "$ISO_DIR/boot/grub" "$DIST_DIR"
 cp "$REL/xd" "$INITRAMFS/sbin/xd"
 cp "$REL/xdctl" "$INITRAMFS/sbin/xdctl"
 cp "$REL/xd-splash" "$INITRAMFS/sbin/xd-splash"
-chmod 755 "$INITRAMFS/sbin/xd" "$INITRAMFS/sbin/xdctl" "$INITRAMFS/sbin/xd-splash"
+cp "$REL/xd-login" "$INITRAMFS/sbin/xd-login"
+chmod 755 "$INITRAMFS/sbin/xd" "$INITRAMFS/sbin/xdctl" "$INITRAMFS/sbin/xd-splash" "$INITRAMFS/sbin/xd-login"
 
 # Kernel executes /init as PID 1
 ln -sf /sbin/xd "$INITRAMFS/init"
@@ -64,6 +65,7 @@ copy_deps() {
 copy_deps "$INITRAMFS/sbin/xd"
 copy_deps "$INITRAMFS/sbin/xdctl"
 copy_deps "$INITRAMFS/sbin/xd-splash"
+copy_deps "$INITRAMFS/sbin/xd-login"
 copy_deps "$INITRAMFS/bin/busybox"
 
 # Overlay rootfs/ (units, rc, shutdown, motd, splash.fb, splash.ansi)
@@ -76,7 +78,7 @@ echo "==> [3/5] Packing initramfs.cpio.gz..."
     find . -print0 | cpio --null -o --format=newc --quiet | gzip -9 > "$ISO_DIR/boot/initramfs.img"
 )
 
-echo "==> [4/5] Copying kernel and GRUB2 boot splash..."
+echo "==> [4/5] Copying kernel and writing GRUB2 config (no GRUB splash)..."
 KERNEL="${XD_KERNEL:-}"
 if [[ -z "$KERNEL" ]]; then
     KERNEL="$(ls -1 /boot/vmlinuz-* 2>/dev/null | sort -V | tail -n 1 || true)"
@@ -86,26 +88,14 @@ if [[ -z "$KERNEL" || ! -r "$KERNEL" ]]; then
     exit 1
 fi
 cp "$KERNEL" "$ISO_DIR/boot/vmlinuz"
-cp "$ROOT_DIR/boot/splash.tga" "$ISO_DIR/boot/grub/splash.tga"
 
 cat > "$ISO_DIR/boot/grub/grub.cfg" <<'EOF'
-set timeout=5
+set timeout=2
 set default=0
 
-insmod all_video
-insmod gfxterm
-insmod tga
+terminal_output console
 
-set gfxmode=1024x768,auto
-set gfxpayload=keep
-terminal_output gfxterm
-
-background_image /boot/grub/splash.tga
-
-set menu_color_normal=white/black
-set menu_color_highlight=black/light-cyan
-
-menuentry "XD Linux (xd-init + Custom Splash)" {
+menuentry "XD Linux (Framebuffer Boot Splash + Real-time Login)" {
     linux /boot/vmlinuz quiet loglevel=1 vga=791
     initrd /boot/initramfs.img
 }

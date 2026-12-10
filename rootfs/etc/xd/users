@@ -1,0 +1,3 @@
+# username:password:uid:gid:home:shell
+root:xd:0:0:/root:/bin/sh
+xdev:xd:1000:1000:/home/xdev:/bin/sh

@@ -1,6 +1,8 @@
 
 Welcome to XD Linux! (PID 1: xd-init)
-Try `xdctl` commands:
+Login credentials: root / xd  (or xdev / xd)
+
+Try `xdctl` commands after login:
   xdctl                 - system & service overview
   xdctl tree            - unit dependency tree
   xdctl status heart    - inspect heartbeat service + logs
